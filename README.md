@@ -129,6 +129,32 @@ npm run dev
 
 ---
 
+## 🧠 Uso en equipo con Google Antigravity (Skills y Herramientas BIM)
+
+Al clonar y abrir este repositorio en **Google Antigravity**, el agente carga automáticamente las reglas en [`AGENTS.md`](AGENTS.md) y las habilidades especializadas en `.agents/skills/`:
+
+| Recurso | Función |
+|---|---|
+| [`ifc-bom-auditoria`](.agents/skills/ifc-bom-auditoria/SKILL.md) | Cruce 1 a 1 entre modelo `.ifc`, planos de taller PDF, conciliación de peso BREP y vistas 3D por color |
+| [`planos-taller-vectoriales`](.agents/skills/planos-taller-vectoriales/SKILL.md) | Generación de planchas vectoriales A3 en PDF desde BREP (aristas vivas, perforaciones y tablas BOM) |
+| [`orden-compra-nesting-acero`](.agents/skills/orden-compra-nesting-acero/SKILL.md) | Optimización real de corte 1D (6 m / 12 m) y 2D de láminas completas para órdenes de compra |
+
+### Herramientas CLI genéricas (`tools/bim_fabrication/`)
+
+```bash
+pip install -r tools/bim_fabrication/requirements.txt
+
+# 1. Extraer BOM, áreas de pintura y perforaciones desde cualquier modelo .ifc
+python tools/bim_fabrication/ifc_extract_bom.py --ifc modelo.ifc --out bom_ifc.json
+
+# 2. Calcular nesting 1D (tubos 6m / vigas 12m) y 2D de láminas completas hacia Excel OC
+python tools/bim_fabrication/nesting_oc_excel.py --bom-xlsx materiales.xlsx --sheet "análisis de materiales" --out-xlsx pedido_oc.xlsx
+```
+
+> **Privacidad de proyectos:** El `.gitignore` bloquea automáticamente archivos `.ifc`, `.pdf`, `.docx`, `.xlsx`, `.pkl` y carpetas de entregas locales (`entregables*/`, `proyectos_privados/`) para compartir las herramientas sin exponer información de clientes ni obras.
+
+---
+
 ## 👥 Equipo
 
 Proyecto desarrollado por el equipo **CoreBIM · Naska Digital 2025-2026**

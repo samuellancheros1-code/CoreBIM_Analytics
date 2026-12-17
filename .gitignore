@@ -9,3 +9,25 @@ coverage/
 
 # Archivos sensibles generados localmente
 n8n_apikey.txt
+
+# Configuraciones locales de otros asistentes y caches
+.claude/
+scratch/
+__pycache__/
+*.pyc
+
+# Informacion privada de clientes, proyectos, cotizaciones y planos locales
+*.pdf
+*.docx
+*.xlsx
+*.xls
+*.pkl
+*.zip
+*.ifc
+CANVAS*
+DATA_STRATEGY*
+DATA STRATEGY*
+REPORTE_ANALISIS*
+ROADMAP.md
+entregables*/
+proyectos_privados/
