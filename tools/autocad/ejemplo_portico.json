@@ -1,0 +1,23 @@
+{
+  "unidades": "mm",
+  "capas": {"EJES": 1, "PERFILES": 5, "PLACAS": 3, "COTAS": 2, "TEXTOS": 7},
+  "entidades": [
+    {"tipo": "linea", "capa": "EJES", "p1": [0, 0], "p2": [0, 6000]},
+    {"tipo": "linea", "capa": "EJES", "p1": [8000, 0], "p2": [8000, 6000]},
+    {"tipo": "rectangulo", "capa": "PERFILES", "p1": [-100, 0], "p2": [100, 6000]},
+    {"tipo": "rectangulo", "capa": "PERFILES", "p1": [7900, 0], "p2": [8100, 6000]},
+    {"tipo": "rectangulo", "capa": "PERFILES", "p1": [-100, 6000], "p2": [8100, 6300]},
+    {"tipo": "rectangulo", "capa": "PLACAS", "p1": [-200, -25], "p2": [200, 0]},
+    {"tipo": "rectangulo", "capa": "PLACAS", "p1": [7800, -25], "p2": [8200, 0]},
+    {"tipo": "circulo", "capa": "PLACAS", "centro": [-150, -12.5], "radio": 11},
+    {"tipo": "circulo", "capa": "PLACAS", "centro": [150, -12.5], "radio": 11},
+    {"tipo": "circulo", "capa": "PLACAS", "centro": [7850, -12.5], "radio": 11},
+    {"tipo": "circulo", "capa": "PLACAS", "centro": [8150, -12.5], "radio": 11},
+    {"tipo": "cota", "capa": "COTAS", "p1": [0, 0], "p2": [8000, 0], "base": -600, "altura": 150},
+    {"tipo": "cota", "capa": "COTAS", "p1": [8100, 0], "p2": [8100, 6000], "base": -600, "altura": 150},
+    {"tipo": "texto", "capa": "TEXTOS", "p": [300, 3000], "texto": "COLUMNA HEA 200 - A572 GR 50", "altura": 150},
+    {"tipo": "texto", "capa": "TEXTOS", "p": [3000, 6500], "texto": "VIGA IPE 300 - A572 GR 50", "altura": 150},
+    {"tipo": "texto", "capa": "TEXTOS", "p": [-200, -400], "texto": "PL 400x200x25 A36 - 2 PERNOS Ø22", "altura": 120}
+  ]
+}
+
