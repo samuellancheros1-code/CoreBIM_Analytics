@@ -74,8 +74,8 @@ def parse_capa(capa: str):
             "rot": rot}
 
 
-def crear_perfil(f_ifc, nombre: str, catalogo: dict):
-    """Devuelve un IfcProfileDef paramétrico (dimensiones exactas, no geometría dibujada a mano)."""
+def dims_perfil(nombre: str, catalogo: dict) -> tuple[str, dict]:
+    """(forma, dimensiones en mm) de un perfil del catálogo o con nombre paramétrico."""
     n = nombre.upper()
     d = catalogo.get(n)
     if d:
@@ -97,6 +97,13 @@ def crear_perfil(f_ifc, nombre: str, catalogo: dict):
         claves = {"I": ["h", "b", "tw", "tf"], "RHS": ["h", "b", "t"], "L": ["h", "b", "t"],
                   "C": ["h", "b", "tw", "tf"], "CHS": ["D", "t"], "RD": ["D"]}[forma]
         dims = dict(zip(claves, v))
+    return forma, dims
+
+
+def crear_perfil(f_ifc, nombre: str, catalogo: dict):
+    """Devuelve un IfcProfileDef paramétrico (dimensiones exactas, no geometría dibujada a mano)."""
+    n = nombre.upper()
+    forma, dims = dims_perfil(n, catalogo)
     if forma == "I":
         return f_ifc.create_entity("IfcIShapeProfileDef", ProfileName=n, ProfileType="AREA",
                                    OverallWidth=dims["b"], OverallDepth=dims["h"], WebThickness=dims["tw"],
