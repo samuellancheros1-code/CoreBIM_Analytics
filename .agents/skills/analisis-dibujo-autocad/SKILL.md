@@ -60,6 +60,23 @@ py tools/autocad/acad_bridge.py vivo      cmds.scr                     # AutoCAD
 - Planos de taller desde IFC: usar la skill `planos-taller-vectoriales`; auditoría IFC vs planos/BOM:
   `ifc-bom-auditoria`; compra y corte: `orden-compra-nesting-acero`.
 
+## Pasar el dibujo a 3D / IFC (sin Revit)
+`tools/autocad/dxf_a_ifc.py` convierte un DXF 3D alámbrico en un IFC4 con perfiles paramétricos,
+materiales (IfcMaterialProfileSet), marcas y placas con agujeros. El IFC entra directo a
+`ifc-bom-auditoria`, `planos-taller-vectoriales` y `orden-compra-nesting-acero`.
+- Dibujar en mm, en 3D real: cada **LINE** es el eje (centroide) de un perfil en la capa
+  `S-<TIPO>-<PERFIL>-<GRADO>` (TIPO = COL, VIGA, RIO, COR, MIE). Ej.: `S-VIGA-IPE300-A572`,
+  `S-RIO-L76X76X6-A36`, `S-COR-C150X50X3X3-A1011`, `S-RIO-TR60X3-A500`. Sufijo `-R90` gira el perfil.
+- Placas: **LWPOLYLINE cerrada** en `S-PL-<espesor>-<GRADO>`; los CIRCLE de esa capa dentro de la placa
+  son agujeros. La placa se extruye hacia el lado de su normal (`elevation` = cara inferior).
+- Perfiles con nombre comercial: `tools/autocad/perfiles_acero.json` (ampliarlo con la tabla del
+  proveedor); los paramétricos (`I…`, `HSS…`, `L…`, `C…`, `TR…`, `RD…`) no necesitan catálogo.
+- `py tools/autocad/dxf_a_ifc.py modelo.dxf modelo.ifc --proyecto "<nombre>"`; revisar la lista de capas
+  ignoradas que imprime y abrir el IFC en un visor (Bonsai/BIM Vision) antes de usarlo.
+- Autoverificación: `py tools/autocad/test_dxf_a_ifc.py` imprime `OK` (pesos HEA200/IPE300 y placa).
+- Límites: no hace cortes/destajes ni uniones; las vigas quedan centradas en el eje dibujado (sin
+  recorte contra columnas), así que el peso BREP de nudos se sobrestima un poco.
+
 ## Límites conocidos
 - Longitud de polilíneas ignora arcos (bulges); entidades dentro de bloques no se suman por capa
   (se cuentan los bloques y sus atributos). Si un plano usa mucho bloque, explotar una copia con `script`.

@@ -177,6 +177,8 @@ def extract_ifc_bom(ifc_path: Path, density_kg_m3: float, detect_holes: bool) ->
             amark, pmark, profile = extract_marks(el)
             mat = ue.get_material(el)
             mat_name = getattr(mat, "Name", "") if mat else ""
+            if not mat_name:  # IfcMaterialProfileSetUsage / LayerSetUsage no tienen Name
+                mat_name = " + ".join(sorted({m.Name for m in ue.get_materials(el) if getattr(m, "Name", None)}))
 
             kg_brep = 0.0
             area_m2 = 0.0

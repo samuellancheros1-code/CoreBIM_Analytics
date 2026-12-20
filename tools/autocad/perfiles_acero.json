@@ -1,0 +1,9 @@
+{
+  "_nota": "Dimensiones en mm. Catálogo mínimo de arranque: verificar contra la tabla del proveedor antes de usarlo en producción y ampliar aquí. Formas: I, RHS, L, C, CHS, RD.",
+  "IPE200": {"forma": "I", "h": 200, "b": 100, "tw": 5.6, "tf": 8.5, "r": 12},
+  "IPE300": {"forma": "I", "h": 300, "b": 150, "tw": 7.1, "tf": 10.7, "r": 15},
+  "HEA200": {"forma": "I", "h": 190, "b": 200, "tw": 6.5, "tf": 10, "r": 18},
+  "HEB200": {"forma": "I", "h": 200, "b": 200, "tw": 9, "tf": 15, "r": 18},
+  "W8X31": {"forma": "I", "h": 203.2, "b": 203.1, "tw": 7.24, "tf": 11.05},
+  "W12X26": {"forma": "I", "h": 310.4, "b": 164.8, "tw": 5.84, "tf": 9.65}
+}
