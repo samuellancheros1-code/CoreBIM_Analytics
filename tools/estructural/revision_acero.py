@@ -560,8 +560,9 @@ def revisar_conexion(fila, proyecto):
         phiRn, modo, mas = angulo_pernado(*args, n, Ru, **extra)
         notas = mas + [f"gobierna {modo}"]
         r = Ru / phiRn
-        n_min = next((k for k in range(1, 13) if Ru <= angulo_pernado(*args, k, Ru, **extra)[0]), None)
-        notas.append(f"pernos mínimos: {n_min}" if n_min else "no alcanza ni con 12 pernos en línea")
+        if Ru > 0:
+            n_min = next((k for k in range(1, 13) if Ru <= angulo_pernado(*args, k, Ru, **extra)[0]), None)
+            notas.append(f"pernos mínimos: {n_min}" if n_min else "no alcanza ni con 12 pernos en línea")
         tipo = f"angulo_pernado n={n}"
     else:
         raise ValueError(f"tipo de conexión '{tipo}': use filete, cjp, pernos o angulo_pernado")
