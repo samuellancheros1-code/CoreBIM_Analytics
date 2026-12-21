@@ -22,10 +22,12 @@ firma del ingeniero responsable". Nunca presentar un ratio como definitivo sin e
 | Hace | No hace (se marca o va por fuera) |
 |---|---|
 | Combinaciones NSR-10 B.2.4-1 a 7 con L sin reducir (reunión pública, B.2.4.2.2) | Análisis de pórticos rígidos, 2.º orden, sismo y viento: vienen de SAP2000/ETABS/RFEM y entran en modo directo |
-| Propiedades de sección desde dimensiones (I, C, RHS, CHS, L, barra) | Radios de acuerdo (da A, I, Z 1–2 % menores: conservador) |
+| Propiedades de sección desde dimensiones (I, C, RHS, CHS, L, barra, ángulo doble 2L, columna de 4 ángulos 4L) | Radios de acuerdo (da A, I, Z 1–2 % menores: conservador) |
 | Tensión D2, compresión E3, flexión F2/F3/F6/F7/F8/F11, cortante G2/G4/G5, interacción H1-1 | Secciones esbeltas E7, flexo-torsión E4 (C), ángulos E5/F10, almas no compactas F4/F5: queda `REVISAR` |
 | Deflexión de servicio en vigas simples (L/240 cubierta, L/360 graderías, configurable) | Perfiles formados en frío (F.4 / AISI S100): se detectan y quedan `REVISAR` |
-| Filete J2.4 (tamaño mínimo/máximo, metal base J4.2), CJP, pernos J3 (cortante, tensión combinada, aplastamiento) | Bloque de cortante, placas base, anclajes, cimentación |
+| Filete J2.4 (tamaño mínimo/máximo, metal base J4.2), CJP, pernos J3 (cortante, tensión combinada, aplastamiento) | Placas base, anclajes, cimentación, cartelas (Whitmore) |
+| Extremo apernado de ángulo L/2L (`angulo_pernado`): pernos, aplastamiento J3.10, área neta con U de D3.1, bloque de cortante J4.3, bordes J3.4, pernos mínimos | Flexión de ángulos (F9/F10): queda `REVISAR` |
+| 2L con flexo-torsión E4; 4L como celosía: pandeo global + cordón entre diagonales (P/4 + M/2d) | Diagonales de la celosía (nota con V = máx(Vu, 2 %Pu)) |
 
 ## Flujo
 1. **Levantamiento → dibujo.** Con la skill `analisis-dibujo-autocad` se dibuja la estructura reorganizada
@@ -36,6 +38,10 @@ firma del ingeniero responsable". Nunca presentar un ratio como definitivo sin e
    Completar por pieza: `Kx, Ky, Lx_mm, Ly_mm` (longitudes no arriostradas), `Lb_mm, Cb` (pandeo lateral),
    `An_mm2, U` (área neta en uniones apernadas). Perfiles: catálogo `tools/autocad/perfiles_acero.json` o
    nombre paramétrico (`I300X150X7.1X10.7`, `HSS100X100X4`, `C160X60X4X4`, `L76X76X6`, `TR114X4`, `RD16`).
+   Armados: `2L50.8X50.8X4.76-S10` (ángulo doble, 10 mm de cartela entre ellos) y `4L400X380-L63.5X63.5X6.35`
+   (4 ángulos en un rectángulo de 400 x 380; poner `a_mm` = paso de la celosía).
+   Ángulos en pulgadas: 1½x⅛ = `L38.1X38.1X3.18`, 2x⅛ = `L50.8X50.8X3.18`, 2x3/16 = `L50.8X50.8X4.76`,
+   2½x¼ = `L63.5X63.5X6.35`, 3x¼ = `L76.2X76.2X6.35`.
 3. **Grado del acero existente.** Si el levantamiento no lo trae, la herramienta supone A36 (Fy 250 MPa) y lo
    marca. Para acero reutilizado sin certificado, pedir ensayos de tracción de cupones y soldabilidad
    (carbono equivalente) antes de firmar; anotar el Fy real en `grado` o en `materiales` de `proyecto.json`.
@@ -69,6 +75,18 @@ firma del ingeniero responsable". Nunca presentar un ratio como definitivo sin e
 9. **Informe a Samuel.** En el chat, corto y en español: cuántas piezas cumplen, las que no y por qué, refuerzos
    propuestos y supuestos (grado, cargas, longitudes efectivas). Cada dato con su fuente (fila, archivo, cota).
    Informe final en PDF en la carpeta del proyecto, marcado como preliminar para firma del ingeniero.
+
+## Pasar de soldado a pernado (montaje sin energía en sitio)
+- Soldar en planta todo lo que se pueda transportar (medias cerchas, tramos de columna, cartelas); pernar solo
+  los empalmes de obra: cumbrera y apoyos de cercha, columna–cercha, base, correas y arriostramientos.
+- Cada unión pernada de ángulo se revisa en `conexiones.csv` con `tipo = angulo_pernado` (perfil, grado_base,
+  grado_perno, d_mm, n, s_mm, le_mm, g_mm, t_cartela_mm, Ru_kN). Sale la capacidad, el modo que gobierna y los
+  pernos mínimos; con `Ru_kN` vacío da solo la capacidad (tabla de uniones tipo).
+- Pernar un ángulo le quita capacidad frente a soldarlo (agujero + rezago de cortante): ángulos de ⅛" pernados
+  quedan alrededor del 55–60 % de su fluencia. Un 1½x⅛ no admite pernos de 5/8" o más (borde del ala); con
+  1/2" queda justo.
+- Pernos A325 (o equivalente con certificado), agujero estándar, mínimo 2 por unión; en arriostramientos,
+  contratuerca o tuerca de seguridad.
 
 ## Referencias
 - NSR-10 Título B (cargas, combinaciones), Título A (sismo, grupo de uso), Título F.2 (acero, = AISC 360-10)

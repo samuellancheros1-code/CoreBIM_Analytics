@@ -71,6 +71,23 @@ def material(grado: str, extra: dict | None = None):
 
 
 # ---------------------------------------------------------------- propiedades de sección (sin radios de acuerdo)
+def perfil_seccion(nombre: str, catalogo: dict) -> tuple[str, dict]:
+    """Como dims_perfil, más secciones armadas de ángulos:
+    2L<h>X<b>X<t>[-S<sep>]        ángulo doble espalda con espalda (alas h juntas), sep = cartela (10 mm por defecto)
+    4L<B>X<H>-L<h>X<b>X<t>        columna/cordón de 4 ángulos en las esquinas de un rectángulo B x H (celosía)"""
+    n = nombre.strip().upper().replace(" ", "")
+    if n.startswith("2L"):
+        base, _, sep = n[1:].partition("-S")
+        _, d = dims_perfil(base, catalogo)
+        return "2L", {**d, "s": float(sep.replace(",", ".")) if sep else 10.0}
+    if n.startswith("4L"):
+        caja, _, ang = n[2:].partition("-")
+        B, H = (float(v.replace(",", ".")) for v in caja.split("X"))
+        _, d = dims_perfil(ang, catalogo)
+        return "4L", {**d, "B": B, "H": H}
+    return dims_perfil(n, catalogo)
+
+
 def propiedades(forma: str, d: dict) -> dict:
     """Propiedades geométricas en mm. Sin radios de acuerdo: da A, I, Z ~1-2 % menores que las tablas (conservador)."""
     p = {"forma": forma}
@@ -124,7 +141,18 @@ def propiedades(forma: str, d: dict) -> dict:
         Iy = sum(hh * w ** 3 / 12 + w * hh * (x - xc) ** 2 for w, hh, x, _ in rects)
         Ixy = sum(w * hh * (x - xc) * (y - yc) for w, hh, x, y in rects)
         Iz = (Ix + Iy) / 2 - math.sqrt(((Ix - Iy) / 2) ** 2 + Ixy ** 2)
-        p.update(A=A, Ix=Ix, Iy=Iy, Iz=Iz, J=(h + b - t) * t ** 3 / 3, Aw=h * t, bt_L=max(h, b) / t)
+        p.update(A=A, Ix=Ix, Iy=Iy, Iz=Iz, J=(h + b - t) * t ** 3 / 3, Aw=h * t, bt_L=max(h, b) / t, xc=xc, yc=yc)
+    elif forma == "2L":
+        a = propiedades("L", d)
+        A, dx = 2 * a["A"], a["xc"] + d["s"] / 2
+        p.update(A=A, Ix=2 * a["Ix"], Iy=2 * (a["Iy"] + a["A"] * dx ** 2), J=2 * a["J"], Aw=2 * a["Aw"],
+                 bt_L=a["bt_L"], yo=a["yc"] - d["t"] / 2, angulo=a)  # yo: centroide a centro de corte
+    elif forma == "4L":
+        a = propiedades("L", d)
+        dx, dy = d["B"] - 2 * a["xc"], d["H"] - 2 * a["yc"]  # distancia entre centroides de cordones
+        # shortcut: J = suma de los 4 ángulos (la celosía da más rigidez torsional); solo afecta el modelo de análisis
+        p.update(A=4 * a["A"], Ix=4 * (a["Ix"] + a["A"] * (dy / 2) ** 2), Iy=4 * (a["Iy"] + a["A"] * (dx / 2) ** 2),
+                 J=4 * a["J"], bt_L=a["bt_L"], dx=dx, dy=dy, angulo=a)
     else:
         raise ValueError(f"forma {forma} no soportada")
     p["rx"], p["ry"] = math.sqrt(p["Ix"] / p["A"]), math.sqrt(p["Iy"] / p["A"])
@@ -146,19 +174,33 @@ def compresion(p, fy, KLx, KLy, notas):
         notas.append("ángulo simple: revisar E5 (excentricidad de la conexión)")
     else:
         kl_r = max(KLx / p["rx"], KLy / p["ry"])
+    if f == "2L":
+        notas.append("ángulo doble: separadores a distancia a con (a/ri) <= 3/4 (KL/r) del miembro (E6)")
+    if f == "4L":
+        notas.append("celosía: revisar diagonales con V = máx(Vu, 2 % Pu) (E6.2)")
     esbelto = {"I": p.get("bt_ala", 0) > 0.56 * s or p.get("h_tw", 0) > 1.49 * s,
                "C": p.get("bt_ala", 0) > 0.56 * s or p.get("h_tw", 0) > 1.49 * s,
                "RHS": max(p.get("bt_b", 0), p.get("bt_h", 0)) > 1.40 * s,
-               "CHS": p.get("D_t", 0) > 0.11 * E / fy, "L": p.get("bt_L", 0) > 0.45 * s, "RD": False}[f]
+               "CHS": p.get("D_t", 0) > 0.11 * E / fy, "RD": False}.get(f, p.get("bt_L", 0) > 0.45 * s)
     if esbelto:
         notas.append("REVISAR: sección esbelta a compresión (E7, factor Q no aplicado)")
     if f == "C":
         notas.append("canal: revisar pandeo flexo-torsional E4")
     if kl_r > 200:
         notas.append(f"KL/r = {kl_r:.0f} > 200 (recomendación E2)")
-    Fe = math.pi ** 2 * E / kl_r ** 2
-    Fcr = 0.658 ** (fy / Fe) * fy if kl_r <= 4.71 * s else 0.877 * Fe
+    Fcr = _fcr(fy, kl_r)
+    if f == "2L":  # E4 flexo-torsión de secciones T y ángulos dobles (E4-2)
+        ro2 = p["yo"] ** 2 + (p["Ix"] + p["Iy"]) / p["A"]
+        H = 1 - p["yo"] ** 2 / ro2
+        Fcry, Fcrz = _fcr(fy, KLy / p["ry"]), G * p["J"] / (p["A"] * ro2)
+        Fcr = min(Fcr, (Fcry + Fcrz) / (2 * H) * (1 - math.sqrt(1 - 4 * Fcry * Fcrz * H / (Fcry + Fcrz) ** 2)))
     return 0.90 * Fcr * p["A"], kl_r
+
+
+def _fcr(fy, kl_r):
+    """E3-2 / E3-3."""
+    Fe = math.pi ** 2 * E / kl_r ** 2
+    return 0.658 ** (fy / Fe) * fy if kl_r <= 4.71 * math.sqrt(E / fy) else 0.877 * Fe
 
 
 def _reduccion_ala(Mp, Mr, lam, lp, lr):
@@ -244,8 +286,10 @@ def cortante(p, fy):
     f = p["forma"]
     if f in ("CHS", "RD"):
         return 0.90 * 0.6 * fy * p["A"] / 2
-    kv = 1.2 if f == "L" else 5.0
-    ht = {"I": p.get("h_tw"), "C": p.get("h_tw"), "RHS": p.get("bt_h"), "L": p.get("bt_L")}[f]
+    if f == "4L":
+        return float("inf")  # el cortante lo toma la celosía (nota en compresión)
+    kv = 1.2 if f in ("L", "2L") else 5.0
+    ht = {"I": p.get("h_tw"), "C": p.get("h_tw"), "RHS": p.get("bt_h")}.get(f, p.get("bt_L"))
     s = math.sqrt(kv * E / fy)
     if f in ("I", "C") and ht <= 2.24 * math.sqrt(E / fy):
         return 1.00 * 0.6 * fy * p["Aw"]  # G2.1(a), perfiles laminados
@@ -296,7 +340,7 @@ def fuerzas_por_combo(fila, p, proyecto):
 
 def revisar_miembro(fila, catalogo, proyecto):
     notas = []
-    forma, dims = dims_perfil(fila["perfil"].strip(), catalogo)
+    forma, dims = perfil_seccion(fila["perfil"], catalogo)
     p = propiedades(forma, dims)
     fy, fu, aviso = material(fila.get("grado", ""), proyecto.get("materiales"))
     if aviso:
@@ -315,10 +359,20 @@ def revisar_miembro(fila, catalogo, proyecto):
     phiMx, lims = flexion_x(p, fy, Lb, Cb, notas)
     phiMy = flexion_y(p, fy, notas)
     phiV = cortante(p, fy)
+    if forma == "4L":  # cordón entre diagonales: ángulo simple con KL = a
+        a = _num(fila, "a_mm", 400.0)
+        phiPch = compresion(p["angulo"], fy, a, a, [])[0]
+        phiTch = tension(p["angulo"], fy, fu)
+        phiMx = phiMy = float("inf")  # la flexión se revisa como fuerza en los cordones
     peor = None
     for combo, Pu, Mux, Muy, Vu, w_viv, w_tot in fuerzas_por_combo(fila, p, proyecto):
+        r_ch = 0.0
+        if forma == "4L":
+            ch = Pu / 4 + Mux / (2 * p["dy"]) + Muy / (2 * p["dx"])  # cordón más comprimido
+            ct = Pu / 4 - Mux / (2 * p["dy"]) - Muy / (2 * p["dx"])  # cordón más traccionado
+            r_ch = max(ch / phiPch if ch > 0 else 0, -ct / phiTch if ct < 0 else 0)
         if (Mux and phiMx is None) or (Muy and phiMy is None):
-            notas.append("REVISAR: flexión en ángulo simple no calculada (F10)")
+            notas.append("REVISAR: flexión en ángulo simple/doble no calculada (F9/F10)")
             phiMx, phiMy = phiMx or float("inf"), phiMy or float("inf")
         Pc = phiPc if Pu >= 0 else phiPt
         if Pu > 0:
@@ -327,9 +381,11 @@ def revisar_miembro(fila, catalogo, proyecto):
         r_v = Vu / phiV
         modo = "interacción P-M" if (Mux or Muy) and Pu else ("flexión" if (Mux or Muy) else
                                                            ("compresión" if Pu > 0 else "tensión"))
-        r = max(r_pm, r_v)
+        r = max(r_pm, r_v, r_ch)
         if r_v > r_pm:
             modo = "cortante"
+        if r_ch > max(r_pm, r_v):
+            modo = "cordón de celosía"
         if peor is None or r > peor["ratio_max"]:
             peor = {"combo": combo, "Pu_kN": Pu / 1e3, "Mux_kNm": Mux / 1e6, "Muy_kNm": Muy / 1e6, "Vu_kN": Vu / 1e3,
                     "ratio_PM": r_pm, "ratio_V": r_v, "ratio_max": r, "modo": modo}
@@ -351,10 +407,14 @@ def revisar_miembro(fila, catalogo, proyecto):
         "REVISAR" if any(n.startswith("REVISAR") for n in notas) else "CUMPLE")
     return {"id": fila.get("id", ""), "tipo_elemento": fila.get("tipo_elemento", ""), "perfil": fila["perfil"],
             "grado": fila.get("grado", ""), "Fy_MPa": fy, "L_mm": L, "KL/r": round(kl_r, 1),
-            "phiPc_kN": phiPc / 1e3, "phiPt_kN": phiPt / 1e3, "phiMnx_kNm": (phiMx or 0) / 1e6,
-            "phiMny_kNm": (phiMy or 0) / 1e6 if phiMy != float("inf") else 0, "phiVn_kN": phiV / 1e3,
+            "phiPc_kN": phiPc / 1e3, "phiPt_kN": phiPt / 1e3, "phiMnx_kNm": _kNm(phiMx), "phiMny_kNm": _kNm(phiMy),
+            "phiVn_kN": phiV / 1e3 if phiV != float("inf") else "",
             **peor, "ratio_def": r_def, "estado": estado, "sugerencia": sugerencia(peor, estado, kl_r),
             "notas": "; ".join(dict.fromkeys(notas))}
+
+
+def _kNm(m):
+    return "" if m is None or m == float("inf") else m / 1e6
 
 
 def sugerencia(peor, estado, kl_r):
@@ -365,6 +425,8 @@ def sugerencia(peor, estado, kl_r):
         return "rigidizar: aumentar inercia (platina en ala, sección mayor) o reducir luz con apoyo intermedio"
     if m == "cortante":
         return "reforzar alma (platina de alma/rigidizadores) o cambiar sección"
+    if m == "cordón de celosía":
+        return "reducir el paso de la celosía (a) o reforzar los ángulos esquineros"
     if m == "compresión" and kl_r > 100:
         return "arriostrar para reducir la longitud no arriostrada, o sección con mayor radio de giro"
     if m in ("flexión", "interacción P-M"):
@@ -375,6 +437,75 @@ def sugerencia(peor, estado, kl_r):
 # ---------------------------------------------------------------- conexiones (capítulo J)
 def tamano_min_filete(t):
     return 3 if t <= 6 else 5 if t <= 13 else 6 if t <= 19 else 8  # tabla J2.4, mm
+
+
+# Distancia mínima al borde, centro de agujero estándar (tabla J3.4 de AISC 360-10, pulgadas pasadas a mm)
+_BORDE_MIN = [(12.7, 19.1), (15.9, 22.2), (19.05, 25.4), (22.2, 28.6), (25.4, 31.8), (28.6, 38.1), (31.75, 41.3)]
+
+
+def borde_minimo(d):
+    if d > 31.75:
+        return 1.25 * d
+    for (d0, e0), (d1, e1) in zip(_BORDE_MIN, _BORDE_MIN[1:]):
+        if d <= d1:
+            return e0 if d <= d0 else e0 + (e1 - e0) * (d - d0) / (d1 - d0)
+    return _BORDE_MIN[-1][1]
+
+
+def angulo_pernado(perfil, grado_base, grado_perno, d, n, Ru, s=None, le=None, g=None, t_cartela=None,
+                   catalogo=None, proyecto=None):
+    """Extremo de un ángulo simple o doble (2L) apernado por un ala a una cartela, una línea de n pernos en la
+    dirección de la fuerza (J3 pernos, J3.10 aplastamiento, D2/D3 área neta con U de la tabla D3.1, J4.3 bloque de
+    cortante). Devuelve (phiRn N, modo que gobierna, notas). d, s, le, g, t en mm; Ru en N."""
+    catalogo = catalogo if catalogo is not None else json.loads(CATALOGO.read_text(encoding="utf-8"))
+    forma, dm = perfil_seccion(perfil, catalogo)
+    if forma not in ("L", "2L"):
+        raise ValueError("angulo_pernado: el perfil debe ser L o 2L")
+    a = propiedades("L", dm)
+    na = 2 if forma == "2L" else 1
+    t, ala = dm["t"], dm["h"]  # se conecta el ala h
+    fy, fu, aviso = material(grado_base, (proyecto or {}).get("materiales"))
+    notas = [aviso] if aviso else []
+    grado_perno = grado_perno.strip().upper().replace(" ", "")
+    if grado_perno not in PERNOS:
+        raise ValueError(f"grado de perno '{grado_perno}': use {list(PERNOS)}")
+    Fnt, Fnv = PERNOS[grado_perno]
+    dh = d + (1.6 if d < 24 else 3.2)  # agujero estándar
+    dn = dh + 1.6  # ancho de agujero para áreas netas (B4.3)
+    s = s or 3 * d
+    le = le or borde_minimo(d)
+    g = g or ala / 2
+    if le < borde_minimo(d) - 0.05:
+        notas.append(f"borde {le:g} < mínimo {borde_minimo(d):.0f} mm (J3.4)")
+    if ala - g < borde_minimo(d) - 0.05:
+        notas.append(f"distancia al borde del ala {ala - g:.0f} < mínimo {borde_minimo(d):.0f} mm: el ala no admite ese perno")
+    if g < t + d:
+        notas.append(f"gramil {g:g} mm muy cerca del talón: no cabe arandela/llave")
+    if n > 1 and s < 8 / 3 * d:
+        notas.append(f"separación {s:g} < 2.67d (J3.3)")
+    if n == 1:
+        notas.append("un solo perno: sin redundancia y U incierto; se recomiendan mínimo 2")
+    Ab = math.pi * d ** 2 / 4
+    lim = {}
+    planos = 2 if forma == "2L" else 1  # 2L con la cartela en medio: cortante doble
+    lim["cortante de pernos"] = 0.75 * Fnv * Ab * planos * n
+    lc_ext, lc_int = le - dh / 2, s - dh
+    aplast = lambda lc, tt: min(1.2 * lc * tt * fu, 2.4 * d * tt * fu)  # J3-6a
+    lim["aplastamiento en el ángulo"] = 0.75 * na * (aplast(lc_ext, t) + (n - 1) * aplast(lc_int, t))
+    if t_cartela:
+        lim["aplastamiento en la cartela"] = 0.75 * n * 2.4 * d * t_cartela * fu
+    Ag = na * a["A"]
+    lim["fluencia del área bruta"] = 0.90 * fy * Ag
+    x_bar = a["xc"]  # del ala conectada al centroide
+    L_con = (n - 1) * s
+    U = 0.80 if n >= 4 else 0.60 if n == 3 else max(0.0, 1 - x_bar / L_con) if n == 2 else 0.5
+    lim["ruptura del área neta"] = 0.75 * fu * U * (Ag - na * dn * t)
+    Agv = na * (le + (n - 1) * s) * t
+    Anv = Agv - na * (n - 0.5) * dn * t
+    Ant = na * (ala - g - 0.5 * dn) * t
+    lim["bloque de cortante"] = 0.75 * min(0.6 * fu * Anv + fu * Ant, 0.6 * fy * Agv + fu * Ant)
+    modo = min(lim, key=lim.get)
+    return lim[modo], modo, notas
 
 
 def revisar_conexion(fila, proyecto):
@@ -420,19 +551,33 @@ def revisar_conexion(fila, proyecto):
         phiRn = phiV
         if not lc:
             notas.append("sin lc: aplastamiento con 2.4dtFu, verificar desgarramiento por borde")
+    elif tipo == "angulo_pernado":
+        Ru = _num(fila, "Ru_kN", 0) * 1e3
+        args = (fila["perfil"], fila.get("grado_base", ""), fila.get("grado_perno") or "A325N", _num(fila, "d_mm"))
+        extra = dict(s=_num(fila, "s_mm"), le=_num(fila, "le_mm"), g=_num(fila, "g_mm"),
+                     t_cartela=_num(fila, "t_cartela_mm"), proyecto=proyecto)
+        n = int(_num(fila, "n", 2))
+        phiRn, modo, mas = angulo_pernado(*args, n, Ru, **extra)
+        notas = mas + [f"gobierna {modo}"]
+        r = Ru / phiRn
+        n_min = next((k for k in range(1, 13) if Ru <= angulo_pernado(*args, k, Ru, **extra)[0]), None)
+        notas.append(f"pernos mínimos: {n_min}" if n_min else "no alcanza ni con 12 pernos en línea")
+        tipo = f"angulo_pernado n={n}"
     else:
-        raise ValueError(f"tipo de conexión '{tipo}': use filete, cjp o pernos")
+        raise ValueError(f"tipo de conexión '{tipo}': use filete, cjp, pernos o angulo_pernado")
+    alerta = [x for x in notas if not x.startswith(("gobierna", "pernos mínimos"))]
     return {"id": fila.get("id", ""), "tipo": tipo, "phiRn_kN": phiRn / 1e3, "ratio": r,
-            "estado": "NO CUMPLE" if r > 1 else ("REVISAR" if notas else "CUMPLE"), "notas": "; ".join(notas)}
+            "estado": "NO CUMPLE" if r > 1 else ("REVISAR" if alerta else "CUMPLE"), "notas": "; ".join(notas)}
 
 
 # ---------------------------------------------------------------- entrada / salida
-COLS_MIEMBROS = ["id", "tipo_elemento", "perfil", "grado", "L_mm", "Kx", "Ky", "Lx_mm", "Ly_mm", "Lb_mm", "Cb",
+COLS_MIEMBROS = ["id", "tipo_elemento", "perfil", "grado", "L_mm", "Kx", "Ky", "Lx_mm", "Ly_mm", "Lb_mm", "Cb", "a_mm",
                  "An_mm2", "U", "Pu_kN", "Mux_kNm", "Muy_kNm", "Vu_kN", "zona", "ancho_trib_m",
                  "wD_kNm", "wL_kNm", "wLr_kNm", "wW_kNm", "wE_kNm", "PD_kN", "PL_kN", "PLr_kN", "PW_kN", "PE_kN",
                  "lim_def", "fuente"]
-COLS_CONEX = ["id", "tipo", "grado_base", "t_mm", "w_mm", "L_mm", "FEXX_MPa", "Ru_kN",
-              "grado_perno", "d_mm", "n", "planos", "lc_mm", "Vu_kN", "Tu_kN", "fuente"]
+COLS_CONEX = ["id", "tipo", "perfil", "grado_base", "t_mm", "w_mm", "L_mm", "FEXX_MPa", "Ru_kN",
+              "grado_perno", "d_mm", "n", "planos", "lc_mm", "s_mm", "le_mm", "g_mm", "t_cartela_mm",
+              "Vu_kN", "Tu_kN", "fuente"]
 
 
 def leer_csv(ruta):

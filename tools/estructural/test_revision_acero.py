@@ -44,6 +44,30 @@ pp = ra.GAMMA_ACERO * ra.propiedades("I", {"h": 300, "b": 150, "tw": 7.1, "tf": 
 cerca(res["Mux_kNm"], (1.2 * (5 + pp) + 1.6 * 10) * 36 / 8, 1e-6, "momento combinación")
 assert res["combo"].startswith("B.2.4-2"), res["combo"]
 
+# Extremo apernado de L2½x¼ A36, 3 pernos A325N 3/4", s 76.2, borde 38.1, gramil 34.9 (cálculo a mano):
+# cortante 238.6, aplastamiento 237.7, fluencia 172.4, área neta (U 0.60) 112.5, bloque 169.4 kN -> gobierna área neta
+phi, modo, notas = ra.angulo_pernado("L63.5X63.5X6.35", "A36", "A325N", 19.05, 3, 0, s=76.2, le=38.1, g=34.9)
+cerca(phi / 1e3, 112.5, 0.005, "ángulo pernado")
+assert modo == "ruptura del área neta" and not notas, (modo, notas)
+# L1½x⅛ no admite perno de 5/8" (borde del ala 19 < 22 mm)
+_, _, notas = ra.angulo_pernado("L38.1X38.1X3.18", "A36", "A325N", 15.9, 2, 0)
+assert any("no admite" in x for x in notas), notas
+
+# Ángulo doble: A = 2A, flexo-torsión (E4) nunca supera el pandeo por flexión
+cat = ra.json.loads(ra.CATALOGO.read_text(encoding="utf-8"))
+f2, d2 = ra.perfil_seccion("2L50.8X50.8X4.76-S10", cat)
+p2, p1 = ra.propiedades(f2, d2), ra.propiedades("L", d2)
+cerca(p2["A"], 2 * p1["A"], 1e-9, "área 2L")
+assert ra.compresion(p2, 250, 1500, 1500, [])[0] <= 0.9 * ra._fcr(250, 1500 / p2["rx"]) * p2["A"] + 1e-6
+
+# Columna de 4 ángulos en celosía: con solo axial, cada cordón lleva P/4
+f4, d4 = ra.perfil_seccion("4L400X380-L63.5X63.5X6.35", cat)
+col = {"id": "C", "perfil": "4L400X380-L63.5X63.5X6.35", "grado": "A36", "L_mm": "5420", "a_mm": "400",
+       "Pu_kN": "100", "Mux_kNm": "0"}
+r = ra.revisar_miembro(col, cat, {})
+ch = ra.compresion(ra.propiedades("L", d4), 250, 400, 400, [])[0] / 1e3
+cerca(r["ratio_max"], max(100 / ch / 4, 100 / r["phiPc_kN"]), 1e-6, "cordón 4L")
+
 # Flujo completo con las plantillas
 with tempfile.TemporaryDirectory() as d:
     ra.plantilla(d)
