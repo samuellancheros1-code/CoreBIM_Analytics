@@ -91,8 +91,11 @@ firma del ingeniero responsable". Nunca presentar un ratio como definitivo sin e
 ## Referencias
 - NSR-10 Título B (cargas, combinaciones), Título A (sismo, grupo de uso), Título F.2 (acero, = AISC 360-10)
   y F.4 (formados en frío). AWS D1.1 para inspección y reparación de soldaduras existentes.
-- Libro de diseño mecánico que use Samuel: pendiente de que diga cuál es; cuando lo comparta, anotar aquí
-  título/edición y qué capítulos se usan (p. ej. uniones soldadas y apernadas, fatiga), sin copiar su texto.
+- J. L. Meriam, *Mechanics*, Part I Statics / Part II Dynamics, 2.ª ed. (Wiley, 1959): libro de estática que usa
+  el ingeniero de INVALE. Sirve para validar a mano las fuerzas axiales de las cerchas (método de nudos, de
+  secciones y diagrama de Maxwell, cap. 4) y compararlas con el modelo en 2 o 3 barras críticas por cercha
+  (cordón superior en cumbrera, cordón inferior en el centro, diagonal de apoyo). No da resistencias: la
+  capacidad de miembros y uniones sale de la NSR-10 Título F. No copiar su texto en el repo.
 
 ## Reglas
 - Levantamientos, IFC, planos, Excel y reportes de clientes viven en la carpeta del proyecto, nunca en el repo.
