@@ -4,6 +4,7 @@ import { parseIFCFile, ParsedIFCData, IFCElementData } from './lib/ifcParser';
 import { exportToExcel } from './lib/excelExporter';
 import { generateBIMData, OutputJson as BIMData } from './lib/bimEngine';
 import IFCViewer3D from './components/IFCViewer3D';
+import StructuralModule from './components/StructuralModule';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar,
@@ -11,7 +12,8 @@ import {
 import {
   MapPin, Download, FileSpreadsheet, Package, Layers, ChevronRight,
   CheckCircle, Loader2, Info, BarChart2, ClipboardList, Search, Table2, X,
-  Globe, Navigation, Camera, Locate, Edit3, Box, FileUp, AlertCircle, DollarSign, TrendingUp, AlertTriangle, Clock
+  Globe, Navigation, Camera, Locate, Edit3, Box, FileUp, AlertCircle, DollarSign, TrendingUp, AlertTriangle, Clock,
+  Activity,
 } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -34,7 +36,7 @@ const CHART_COLORS = [
 ];
 
 // ─── Tipos de Vista ────────────────────────────────────────────────────────────
-type View = 'upload' | 'dashboard' | 'budget' | 'apu' | 'map' | 'elements' | 'viewer3d' | 'json' | 'skill';
+type View = 'upload' | 'dashboard' | 'budget' | 'apu' | 'map' | 'elements' | 'viewer3d' | 'json' | 'skill' | 'estructural';
 
 // ─── Componente Principal ──────────────────────────────────────────────────────
 export default function App() {
@@ -160,6 +162,7 @@ export default function App() {
                 { id: 'budget', icon: ClipboardList, label: 'Presupuesto y 4D' },
                 { id: 'map', icon: MapPin, label: 'Ubicación' },
                 { id: 'viewer3d', icon: Box, label: 'Visor 3D' },
+                { id: 'estructural', icon: Activity, label: 'Estructural' },
               ] as { id: View; icon: React.ElementType; label: string }[]).map(tab => {
                 const Icon = tab.icon;
                 return (
@@ -222,6 +225,14 @@ export default function App() {
                   ubicación geográfica del proyecto y exportación a Excel profesional.
                 </p>
               </div>
+
+              <button
+                onClick={() => setView('estructural')}
+                className="mb-6 flex items-center gap-2 text-sm font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 hover:border-emerald-500/60 px-4 py-2 rounded-lg transition-colors"
+              >
+                <Activity className="w-4 h-4" />
+                Análisis estructural de acero (sin IFC o con IFC)
+              </button>
 
               {/* Zona Drag & Drop */}
               <div
@@ -908,6 +919,18 @@ export default function App() {
                   </div>
                 ))}
               </div>
+            </motion.div>
+          )}
+
+          {/* ─── Vista: Análisis Estructural ───────────────────────────────── */}
+          {view === 'estructural' && (
+            <motion.div key="estructural" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              {!parsedData && (
+                <button onClick={() => setView('upload')} className="text-xs text-slate-400 hover:text-slate-200 mb-3">
+                  ← Volver al inicio
+                </button>
+              )}
+              <StructuralModule ifcFile={rawFile} />
             </motion.div>
           )}
 

@@ -21,7 +21,7 @@ firma del ingeniero responsable". Nunca presentar un ratio como definitivo sin e
 ## Qué hace y qué no
 | Hace | No hace (se marca o va por fuera) |
 |---|---|
-| Combinaciones NSR-10 B.2.4-1 a 7 con L sin reducir (reunión pública, B.2.4.2.2) | Análisis de pórticos rígidos, 2.º orden, sismo y viento: vienen de SAP2000/ETABS/RFEM y entran en modo directo |
+| Combinaciones NSR-10 B.2.4-1 a 7 con L sin reducir (reunión pública, B.2.4.2.2) | Sismo dinámico (espectro NSR-10): viene de SAP2000/ETABS/RFEM en modo directo. Pórticos con cargas estáticas y P-Delta: `analisis_portico.py` (paso 5) |
 | Propiedades de sección desde dimensiones (I, C, RHS, CHS, L, barra) | Radios de acuerdo (da A, I, Z 1–2 % menores: conservador) |
 | Tensión D2, compresión E3, flexión F2/F3/F6/F7/F8/F11, cortante G2/G4/G5, interacción H1-1 | Secciones esbeltas E7, flexo-torsión E4 (C), ángulos E5/F10, almas no compactas F4/F5: queda `REVISAR` |
 | Deflexión de servicio en vigas simples (L/240 cubierta, L/360 graderías, configurable) | Perfiles formados en frío (F.4 / AISI S100): se detectan y quedan `REVISAR` |
@@ -49,24 +49,31 @@ firma del ingeniero responsable". Nunca presentar un ratio como definitivo sin e
      ocupación especial (más de 200 personas reunidas): confirmar grupo y coeficiente de importancia en A.2.5.
    Fuente: NSR-10 Título B, PDF oficial publicado por el IDRD
    (https://www.idrd.gov.co/sites/default/files/documentos/Construcciones/2titulo-b-nsr-100.pdf).
-5. **Fuerzas por pieza (una de dos, por fila):**
+5. **Sin programa de análisis externo:** el pórtico se puede resolver aquí mismo. `py tools/estructural/
+   ifc_a_modelo.py modelo.ifc modelo.json` arma el modelo de barras desde el IFC (ejes, nudos compartidos,
+   apoyos abajo, riostras y correas articuladas; revisar todo eso), se le ponen cargas por caso y
+   `py tools/estructural/analisis_portico.py analizar modelo.json --out <carpeta> [--pdelta]` lo analiza con
+   PyNite y pasa cada barra por esta misma revisión. Lo mismo, con visor, en la pestaña **Estructural** de la
+   app (`iniciar_estructural.bat`). No cubre sismo dinámico (espectro): para eso, fuerzas de SAP2000/ETABS en
+   modo directo.
+6. **Fuerzas por pieza (una de dos, por fila):**
    - *Modo directo* (pórticos, columnas, riostras): `Pu_kN` (+compresión, −tensión), `Mux_kNm`, `Muy_kNm`,
      `Vu_kN` = envolvente mayorada del programa de análisis, con efectos de 2.º orden incluidos.
    - *Modo simple* (correas, vigas secundarias simplemente apoyadas): `zona` + `ancho_trib_m`, o `w<caso>_kNm`
      y `P<caso>_kN`. W con su signo (succión negativa); si hay presión y succión, una fila por cada una.
-6. **Conexiones (`conexiones.csv`).** Una fila por unión crítica: `filete` (w_mm, L_mm, t_mm del metal base más
+7. **Conexiones (`conexiones.csv`).** Una fila por unión crítica: `filete` (w_mm, L_mm, t_mm del metal base más
    delgado, FEXX por defecto E70 = 482 MPa, Ru_kN), `cjp` (t_mm, L_mm, Ru_kN) o `pernos` (grado A307/A325N/
    A325X/A490N/A490X, d_mm, n, planos, t_mm, lc_mm, Vu_kN, Tu_kN). En la estructura desmontada, revisar
    sobre todo las uniones nuevas del rearmado y las soldaduras cortadas/rehechas; medir tamaño real de filetes.
-7. **Revisar.** `py tools/estructural/revision_acero.py revisar miembros.csv --conexiones conexiones.csv
+8. **Revisar.** `py tools/estructural/revision_acero.py revisar miembros.csv --conexiones conexiones.csv
    --proyecto proyecto.json --out <carpeta del proyecto>/revision`. Sale `ratios_miembros.csv`,
    `ratios_conexiones.csv` y `resumen.txt` (10 peores). Estados: `CUMPLE` (ratio ≤ 1.0 sin alertas),
    `REVISAR` (alerta de alcance: revisar a mano), `NO CUMPLE` (ratio > 1.0, con sugerencia de refuerzo),
    `SIN CARGAS`. Las filas con error se listan aparte; no se pierden.
-8. **Refuerzos.** Para cada `NO CUMPLE`, proponer la opción más simple según el modo que gobierna: arriostrar
+9. **Refuerzos.** Para cada `NO CUMPLE`, proponer la opción más simple según el modo que gobierna: arriostrar
    (reduce KL/r o Lb), platinas en alas o alma, apoyo intermedio, o cambio de sección; recalcular la pieza con
    la propuesta (perfil equivalente o Lb nuevo) y dejar ambas filas, antes y después.
-9. **Informe a Samuel.** En el chat, corto y en español: cuántas piezas cumplen, las que no y por qué, refuerzos
+10. **Informe a Samuel.** En el chat, corto y en español: cuántas piezas cumplen, las que no y por qué, refuerzos
    propuestos y supuestos (grado, cargas, longitudes efectivas). Cada dato con su fuente (fila, archivo, cota).
    Informe final en PDF en la carpeta del proyecto, marcado como preliminar para firma del ingeniero.
 
