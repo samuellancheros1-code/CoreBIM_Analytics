@@ -100,6 +100,11 @@ def dims_perfil(nombre: str, catalogo: dict) -> tuple[str, dict]:
     return forma, dims
 
 
+def _al_centroide(f_ifc, dx: float, dy: float):
+    """IFC centra L y U en su caja envolvente; este Position los mueve para que el eje sea el centroide."""
+    return f_ifc.create_entity("IfcAxis2Placement2D", f_ifc.create_entity("IfcCartesianPoint", (dx, dy)))
+
+
 def crear_perfil(f_ifc, nombre: str, catalogo: dict):
     """Devuelve un IfcProfileDef paramétrico (dimensiones exactas, no geometría dibujada a mano)."""
     n = nombre.upper()
@@ -113,12 +118,18 @@ def crear_perfil(f_ifc, nombre: str, catalogo: dict):
                                    XDim=dims["b"], YDim=dims["h"], WallThickness=dims["t"],
                                    OuterFilletRadius=dims.get("ro"), InnerFilletRadius=dims.get("ri"))
     if forma == "L":
+        h, b, t = dims["h"], dims["b"], dims["t"]
+        a = t * (h + b - t)
+        cx, cy = (h * t * t / 2 + (b - t) * t * (b + t) / 2) / a, (b * t * t / 2 + (h - t) * t * (h + t) / 2) / a
         return f_ifc.create_entity("IfcLShapeProfileDef", ProfileName=n, ProfileType="AREA",
-                                   Depth=dims["h"], Width=dims["b"], Thickness=dims["t"])
+                                   Depth=h, Width=b, Thickness=t,
+                                   Position=_al_centroide(f_ifc, b / 2 - cx, h / 2 - cy))
     if forma == "C":
+        h, b, tw, tf = dims["h"], dims["b"], dims["tw"], dims["tf"]
+        cx = (h * tw * tw / 2 + 2 * (b - tw) * tf * (b + tw) / 2) / (h * tw + 2 * (b - tw) * tf)
         return f_ifc.create_entity("IfcUShapeProfileDef", ProfileName=n, ProfileType="AREA",
-                                   Depth=dims["h"], FlangeWidth=dims["b"], WebThickness=dims["tw"],
-                                   FlangeThickness=dims["tf"])
+                                   Depth=h, FlangeWidth=b, WebThickness=tw, FlangeThickness=tf,
+                                   Position=_al_centroide(f_ifc, b / 2 - cx, 0.0))
     if forma == "CHS":
         return f_ifc.create_entity("IfcCircleHollowProfileDef", ProfileName=n, ProfileType="AREA",
                                    Radius=dims["D"] / 2, WallThickness=dims["t"])
