@@ -36,6 +36,23 @@ npm run dev
 
 La app estará disponible en: **http://localhost:3000**
 
+### Módulo Estructural (análisis de acero, todo local)
+
+En Windows basta con doble clic en **`iniciar_estructural.bat`**: instala lo necesario la primera vez, abre el
+servicio Python (`127.0.0.1:8765`) y la app, y lleva el navegador a la pestaña de inicio; allí, botón
+**Análisis estructural de acero**. A mano:
+
+```bash
+py -m pip install -r tools/estructural/requirements.txt
+py tools/estructural/servidor.py      # servicio local: PyNite + revisión NSR-10 F.2
+npm run dev                           # app; pestaña "Estructural"
+```
+
+Flujo: ejemplo, IFC (el que se cargó en la app u otro) o `modelo.json` → cargas repartidas por tipo de barra y
+caso (D, L, Lr, W, E) → **Analizar** (lineal o P-Delta) → barras coloreadas por ratio, deformada, diagrama de
+momentos y tabla CSV. Resultados preliminares: los revisa y firma un ingeniero civil con matrícula.
+Pruebas: `py tools/estructural/test_analisis_portico.py` y `py tools/estructural/test_ifc_a_modelo.py` (OK).
+
 ---
 
 ## 🔧 Paso 3 — Levantar N8N

@@ -189,11 +189,11 @@ def analizar(modelo: dict, proyecto: dict | None = None, pdelta: bool = False) -
             d_rel = max(abs(v) for v in mb.rel_deflection_array("dy", N_PUNTOS, "servicio D+L+Lr")[1])
             lim = float(b.get("lim_def", proyecto.get("lim_def_cubierta", 240)))
             r_def = d_rel / (L / lim) if d_rel > 0 else 0.0
-            peor["delta_servicio_mm"] = round(d_rel, 2)
-            peor["ratio_def"] = round(r_def, 3)
-            peor["delta_abs_mm"] = round(d, 2)
+            peor["delta_servicio_mm"] = round(float(d_rel), 2)
+            peor["ratio_def"] = round(float(r_def), 3)
+            peor["delta_abs_mm"] = round(float(d), 2)
             if r_def > peor["ratio_max"]:
-                peor["ratio_max"], peor["modo"] = r_def, f"deflexión servicio (L/{lim:g})"
+                peor["ratio_max"], peor["modo"] = float(r_def), f"deflexión servicio (L/{lim:g})"
                 if r_def > 1.0:
                     peor["estado"] = "NO CUMPLE"
         peor["fuente"] = "PyNite " + ("P-Delta" if pdelta else "lineal")
